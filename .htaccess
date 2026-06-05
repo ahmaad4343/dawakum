@@ -1,0 +1,73 @@
+# ============================================================
+#  Dawakum — Apache Security Configuration
+#  Place this file in the root /dawakum/ directory
+# ============================================================
+
+Options -Indexes -ExecCGI
+ServerSignature Off
+
+# ── Force HTTPS (enable in production) ──────────────────────
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# ── Block direct access to sensitive directories ─────────────
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Protect config, includes, auth, database directories
+    RewriteRule ^(config|includes|database)/   - [F,L]
+
+    # Block direct .php access inside auth/ except via referer
+    # (API endpoints are accessed via fetch — allow all)
+</IfModule>
+
+# ── Block access to specific file types ──────────────────────
+<FilesMatch "\.(sql|log|env|ini|sh|bak|git|md)$">
+    Require all denied
+</FilesMatch>
+
+# ── Protect .htaccess itself ─────────────────────────────────
+<Files ".htaccess">
+    Require all denied
+</Files>
+
+# ── Security headers ─────────────────────────────────────────
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options    "nosniff"
+    Header always set X-Frame-Options           "SAMEORIGIN"
+    Header always set X-XSS-Protection          "1; mode=block"
+    Header always set Referrer-Policy           "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy        "geolocation=(self), camera=(), microphone=()"
+    # Uncomment in production (HTTPS only):
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# ── Disable ETags ────────────────────────────────────────────
+<IfModule mod_headers.c>
+    Header unset ETag
+</IfModule>
+FileETag None
+
+# ── PHP error suppression in production ──────────────────────
+# (also controlled in config/constants.php)
+# php_flag  display_errors  off
+# php_value error_reporting 0
+
+# ── MIME types ───────────────────────────────────────────────
+<IfModule mod_mime.c>
+    AddType application/json    .json
+    AddType text/css            .css
+    AddType application/javascript .js
+</IfModule>
+
+# ── Cache static assets ─────────────────────────────────────
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css              "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/png             "access plus 1 year"
+    ExpiresByType image/jpeg            "access plus 1 year"
+    ExpiresByType image/svg+xml         "access plus 1 month"
+    ExpiresByType application/json      "access plus 0 seconds"
+</IfModule>
